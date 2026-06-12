@@ -1,0 +1,45 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:creditos;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    enabled: false
+
+  cache:
+    type: simple
+
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
+app:
+  reconciliation:
+    interval-ms: 3600000
+  notification:
+    significant-threshold: 100.00
+  security:
+    jwt-secret: test-jwt-secret-key-with-32-chars-min
+    jwt-expiration-ms: 3600000
+    clients:
+      partner-api: partner-secret
+
+logging:
+  level:
+    com.vpsconsulting.creditos: DEBUG

@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/gestao_pedidos
+
+logging:
+  config: classpath:logback-spring.xml
