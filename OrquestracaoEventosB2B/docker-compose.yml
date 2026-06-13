@@ -8,6 +8,7 @@ services:
       POSTGRES_DB: eventos_b2b
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./scripts/docker-init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d eventos_b2b"]
       interval: 5s
@@ -30,7 +31,11 @@ services:
     container_name: eventos-migrate
     command: ["node", "dist/infrastructure/database/migrate.js"]
     environment:
-      DATABASE_URL: postgresql://postgres:123456@postgres:5432/eventos_b2b
+      DATABASE_ADMIN_URL: postgresql://postgres:123456@postgres:5432/postgres
+      DATABASE_URL: postgresql://eventos_b2b:eventos_b2b@postgres:5432/eventos_b2b
+      DB_APP_USER: eventos_b2b
+      DB_APP_PASSWORD: eventos_b2b
+      DB_NAME: eventos_b2b
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,7 +50,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://postgres:123456@postgres:5432/eventos_b2b
+      DATABASE_URL: postgresql://eventos_b2b:eventos_b2b@postgres:5432/eventos_b2b
       REDIS_URL: redis://redis:6379
       RATE_LIMIT_MAX: 100
       RATE_LIMIT_WINDOW_MS: 60000
@@ -73,7 +78,7 @@ services:
     command: ["node", "dist/worker.js"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:123456@postgres:5432/eventos_b2b
+      DATABASE_URL: postgresql://eventos_b2b:eventos_b2b@postgres:5432/eventos_b2b
       REDIS_URL: redis://redis:6379
       MAX_RETRY_ATTEMPTS: 3
       RETRY_BACKOFF_MS: 5000

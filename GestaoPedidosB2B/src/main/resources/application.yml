@@ -6,8 +6,8 @@ spring:
       enabled: true
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:gestao_pedidos}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:123456}
+    username: ${DB_USER:gestao_pedidos}
+    password: ${DB_PASSWORD:gestao_pedidos}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5
@@ -57,3 +57,10 @@ app:
   notification:
     topic: order-status-changes
     enabled: true
+  database:
+    auto-create: true
+    admin-database: postgres
+    admin-user: ${DB_ADMIN_USER:postgres}
+    admin-password: ${DB_ADMIN_PASSWORD:123456}
+    app-user: ${DB_USER:gestao_pedidos}
+    app-password: ${DB_PASSWORD:gestao_pedidos}

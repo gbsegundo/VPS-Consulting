@@ -1,9 +1,8 @@
 import { getPool } from './client.js';
+import { runDatabaseBootstrap } from './database-setup.js';
 import { logger } from '../logging/logger.js';
 
 const migrations = `
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
 CREATE TABLE IF NOT EXISTS events (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   external_id VARCHAR(255) NOT NULL,
@@ -47,6 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_idempotency_keys_expires_at ON idempotency_keys(e
 
 async function migrate(): Promise<void> {
   logger.info('Executando migrations...');
+  await runDatabaseBootstrap();
   const pool = getPool();
   await pool.query(migrations);
   logger.info('Migrations executadas com sucesso');

@@ -72,7 +72,15 @@ class PartnerCreditServiceTest {
     }
 
     @Test
-    @DisplayName("Deve debitar crédito com lock pessimista")
+    @DisplayName("Deve falhar validação quando parceiro não existe")
+    void shouldFailValidationWhenPartnerNotFound() {
+        when(partnerRepository.findByIdForUpdate(PARTNER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> partnerCreditService.validateAvailableCredit(PARTNER_ID, new BigDecimal("100.00")))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void shouldDebitCredit() {
         Partner partner = buildPartner("50000.00", "0.00");
         when(partnerRepository.findByIdForUpdate(PARTNER_ID)).thenReturn(Optional.of(partner));

@@ -5,11 +5,14 @@ initTracing('orquestracao-eventos-api');
 import { appConfig } from './config/index.js';
 import { buildApp } from './app.js';
 import { logger } from './infrastructure/logging/logger.js';
+import { runDatabaseBootstrap } from './infrastructure/database/database-setup.js';
 import { closePool } from './infrastructure/database/client.js';
 import { closeRedis } from './infrastructure/redis/client.js';
 import { closeQueues } from './infrastructure/queue/event.queue.js';
 
 async function start(): Promise<void> {
+  await runDatabaseBootstrap();
+
   const app = await buildApp();
 
   const shutdown = async (signal: string) => {

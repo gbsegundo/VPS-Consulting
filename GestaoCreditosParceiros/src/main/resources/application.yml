@@ -4,8 +4,12 @@ spring:
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/creditos}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:123456}
+    username: ${SPRING_DATASOURCE_USERNAME:creditos}
+    password: ${SPRING_DATASOURCE_PASSWORD:creditos}
+    admin:
+      # Credenciais de administrador usadas apenas na primeira subida para criar role/database
+      username: ${SPRING_DATASOURCE_ADMIN_USERNAME:postgres}
+      password: ${SPRING_DATASOURCE_ADMIN_PASSWORD:123456}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5

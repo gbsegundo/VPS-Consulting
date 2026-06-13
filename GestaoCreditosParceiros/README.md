@@ -12,6 +12,7 @@ Microserviço REST em **Kotlin + Spring Boot** para gestão de créditos B2B de 
 - [Pré-requisitos](#pré-requisitos)
 - [Execução com Docker (recomendado)](#execução-com-docker-recomendado)
 - [Execução local](#execução-local)
+- [Configuração do PostgreSQL](#configuração-do-postgresql)
 - [API REST](#api-rest)
 - [Idempotência](#idempotência)
 - [Conciliação](#conciliação)
@@ -149,6 +150,83 @@ Windows:
 ```powershell
 .\gradlew.bat bootRun
 ```
+
+---
+
+## Configuração do PostgreSQL
+
+Ajuste **usuário, senha e URL** de conexão conforme o ambiente em que a aplicação será executada. Os valores padrão estão em `src/main/resources/application.yml` e podem ser sobrescritos por variáveis de ambiente.
+
+### Valores por ambiente
+
+| Ambiente | URL (exemplo) | Usuário | Senha | Onde configurar |
+|---|---|---|---|---|
+| **Docker Compose (app + postgres)** | `jdbc:postgresql://postgres:5432/creditos` | `creditos` | `creditos` | `docker-compose.yml` (serviço `app`) |
+| **Local + infra Docker** | `jdbc:postgresql://localhost:5432/creditos` | `creditos` | `creditos` | Padrão do `application.yml` |
+| **PostgreSQL instalado localmente** | `jdbc:postgresql://localhost:5432/creditos` | conforme sua instalação (ex.: `postgres`) | conforme sua instalação | Variáveis de ambiente ou `application.yml` |
+
+### Variáveis de ambiente (aplicação)
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/creditos
+SPRING_DATASOURCE_USERNAME=creditos
+SPRING_DATASOURCE_PASSWORD=creditos
+```
+
+### Provisionamento automático na primeira execução
+
+Na primeira subida contra um PostgreSQL local, a aplicação tenta (antes do Flyway):
+
+1. Conectar no database `postgres` com credenciais de **administrador**
+2. Criar o role `creditos` com senha `creditos` (se não existir)
+3. Criar o database `creditos` com owner `creditos` (se não existir)
+4. Conceder privilégios ao usuário da aplicação
+
+Credenciais de admin (somente para esse provisionamento):
+
+```bash
+SPRING_DATASOURCE_ADMIN_USERNAME=postgres
+SPRING_DATASOURCE_ADMIN_PASSWORD=sua-senha-admin
+```
+
+Windows (PowerShell) — exemplo PostgreSQL local na primeira vez:
+
+```powershell
+$env:SPRING_DATASOURCE_ADMIN_USERNAME="postgres"
+$env:SPRING_DATASOURCE_ADMIN_PASSWORD="123456"
+.\gradlew.bat bootRun
+```
+
+A aplicação usa `creditos` / `creditos` por padrão (`SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`). Se o admin falhar, ela tenta provisionar com as credenciais da aplicação (útil no Docker, onde o usuário `creditos` já é superusuário).
+
+Logs esperados:
+
+```
+database_provisioning creating role=creditos
+database_provisioning creating database=creditos owner=creditos
+```
+
+Com **Docker Compose** (`POSTGRES_USER=creditos`), usuário e banco já existem — o provisionamento apenas valida e não altera nada.
+
+### Ajuste manual (opcional)
+
+Se preferir criar manualmente no PostgreSQL:
+
+```sql
+CREATE ROLE creditos WITH LOGIN PASSWORD 'creditos';
+CREATE DATABASE creditos OWNER creditos;
+```
+
+Windows (PowerShell) — apenas se o usuário da app for diferente do padrão:
+
+```powershell
+$env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/creditos"
+$env:SPRING_DATASOURCE_USERNAME="postgres"
+$env:SPRING_DATASOURCE_PASSWORD="sua-senha"
+.\gradlew.bat bootRun
+```
+
+Se a conexão falhar, confira que o PostgreSQL está em execução e que usuário/senha correspondem ao ambiente escolhido.
 
 ---
 

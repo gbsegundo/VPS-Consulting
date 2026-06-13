@@ -65,6 +65,53 @@ Mudanças de status disparam eventos assíncronos via `OrderNotificationPublishe
 
 Logs em formato JSON (Logstash encoder) com campos `orderId`, `partnerId` e `service` no MDC, facilitando correlação em ferramentas como ELK, Grafana Loki ou Datadog.
 
+## Configuração do PostgreSQL
+
+Na **primeira execução**, a aplicação cria automaticamente:
+
+- Usuário da aplicação: **`gestao_pedidos`** / senha **`gestao_pedidos`**
+- Banco de dados: **`gestao_pedidos`**
+- Permissões necessárias para o Flyway e a API
+
+A conexão da aplicação usa esse usuário dedicado (não o superusuário `postgres`).
+
+### Credenciais da aplicação
+
+| Variável | Default | Descrição |
+|---|---|---|
+| `DB_HOST` | `localhost` | Host do PostgreSQL |
+| `DB_PORT` | `5432` | Porta |
+| `DB_NAME` | `gestao_pedidos` | Nome do banco |
+| `DB_USER` | `gestao_pedidos` | Usuário criado e usado pela aplicação |
+| `DB_PASSWORD` | `gestao_pedidos` | Senha do usuário da aplicação |
+
+### Credenciais administrativas (somente bootstrap na 1ª execução)
+
+Para criar usuário e banco, a aplicação conecta temporariamente como administrador:
+
+| Variável | Default local | Descrição |
+|---|---|---|
+| `DB_ADMIN_USER` | `postgres` | Superusuário do PostgreSQL |
+| `DB_ADMIN_PASSWORD` | `123456` | Senha do administrador |
+
+> **Importante:** ajuste `DB_ADMIN_PASSWORD` conforme o PostgreSQL do seu ambiente. Sem isso, o bootstrap falha antes do Flyway.
+
+**Linux/macOS (bash) — PostgreSQL local ou container:**
+```bash
+export DB_ADMIN_PASSWORD=postgres   # senha do usuário postgres no seu ambiente
+mvn spring-boot:run
+```
+
+**Windows (PowerShell):**
+```powershell
+$env:DB_ADMIN_PASSWORD = "postgres"
+mvn spring-boot:run
+```
+
+**Docker Compose** (`docker compose up --build`): admin `postgres`/`postgres` e app `gestao_pedidos`/`gestao_pedidos` já estão configurados no `docker-compose.yml`.
+
+Para personalizar usuário/senha da aplicação, altere `DB_USER` e `DB_PASSWORD` (o bootstrap criará o usuário informado na primeira execução).
+
 ## Execução Rápida (Docker)
 
 **Pré-requisito:** Docker e Docker Compose instalados.
@@ -96,26 +143,33 @@ docker compose down -v
 
 ## Execução Local (sem Docker)
 
-**Pré-requisitos:** Java 21, Maven 3.9+, PostgreSQL 16.
+**Pré-requisitos:** Java 21, Maven 3.9+, PostgreSQL 16 em execução.
 
-1. Crie o banco:
-```sql
-CREATE DATABASE gestao_pedidos;
-```
-
-2. Configure variáveis (opcional — defaults apontam para localhost):
+1. Suba apenas o PostgreSQL (opcional — se já tiver PostgreSQL local, pule este passo):
 ```bash
-export DB_HOST=localhost
-export DB_PORT=5432
-export DB_NAME=gestao_pedidos
-export DB_USER=postgres
-export DB_PASSWORD=postgres
+docker compose up postgres -d
 ```
+
+2. Informe a senha do administrador PostgreSQL (veja [Configuração do PostgreSQL](#configuração-do-postgresql)):
+```bash
+export DB_ADMIN_PASSWORD=postgres
+```
+
+> Se usar `docker compose up postgres -d`, a senha do admin no container é `postgres`. A aplicação conectará como **`gestao_pedidos` / `gestao_pedidos`** (criado automaticamente).
 
 3. Execute:
 ```bash
 mvn spring-boot:run
 ```
+
+Na **primeira execução**, a aplicação cria automaticamente o usuário `gestao_pedidos`, o banco `gestao_pedidos` e aplica as migrations via Flyway.
+
+**Se ainda aparecer erro de banco ou autenticação:**
+1. Confirme que o PostgreSQL está rodando
+2. Ajuste `DB_ADMIN_PASSWORD` para a senha do usuário `postgres` do seu ambiente
+3. Recompile: `mvn clean compile`
+
+Para desabilitar a criação automática: `app.database.auto-create=false`.
 
 ## Testes
 

@@ -10,6 +10,7 @@ Microserviço de orquestração de eventos para plataforma B2B. Recebe eventos d
 - [Arquitetura](#arquitetura)
 - [Decisões Técnicas](#decisões-técnicas)
 - [Pré-requisitos](#pré-requisitos)
+- [Configuração do PostgreSQL](#configuração-do-postgresql)
 - [Execução Rápida (Docker)](#execução-rápida-docker)
 - [Desenvolvimento Local](#desenvolvimento-local)
 - [API REST](#api-rest)
@@ -98,9 +99,74 @@ tests/                   # 30 testes automatizados (Vitest)
 
 ---
 
+## Configuração do PostgreSQL
+
+Na **primeira execução**, a aplicação cria automaticamente o usuário dedicado **`eventos_b2b`** (senha padrão: `eventos_b2b`) e o banco **`eventos_b2b`**, usando uma conexão admin (`postgres`). A API, o worker e as migrations passam a usar esse usuário — não o superusuário `postgres`.
+
+| Papel | Usuário padrão | Senha padrão | Uso |
+|-------|----------------|--------------|-----|
+| **Aplicação** | `eventos_b2b` | `eventos_b2b` | API, worker, queries (`DATABASE_URL`) |
+| **Admin (bootstrap)** | `postgres` | `123456` | Criar usuário/banco na 1ª execução (`DATABASE_ADMIN_URL`) |
+
+Ajuste usuário, senha e host **conforme o ambiente** em que o projeto será executado.
+
+### Onde configurar
+
+| Ambiente | Arquivo | Variáveis |
+|----------|---------|-----------|
+| API / Worker / Migration local | `.env` | `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DB_APP_USER`, `DB_APP_PASSWORD` |
+| Docker Compose (stack completa) | `docker-compose.yml` | `POSTGRES_*` no serviço `postgres`; `DATABASE_*` nos serviços `migrate`, `api`, `worker` |
+| Dev local (só PG + Redis) | `docker-compose.dev.yml` | `POSTGRES_USER`, `POSTGRES_PASSWORD` |
+
+### Variáveis de conexão
+
+```bash
+# Usuário da aplicação (criado automaticamente se não existir)
+DATABASE_URL=postgresql://eventos_b2b:eventos_b2b@localhost:5432/eventos_b2b
+DB_APP_USER=eventos_b2b
+DB_APP_PASSWORD=eventos_b2b
+DB_NAME=eventos_b2b
+
+# Admin — superusuário postgres (somente bootstrap/migration)
+DATABASE_ADMIN_URL=postgresql://postgres:123456@localhost:5432/postgres
+```
+
+**Exemplos por ambiente:**
+
+```bash
+# Desenvolvimento local (docker-compose.dev.yml)
+DATABASE_URL=postgresql://eventos_b2b:eventos_b2b@localhost:5432/eventos_b2b
+DATABASE_ADMIN_URL=postgresql://postgres:123456@localhost:5432/postgres
+
+# Docker Compose (host interno `postgres`)
+DATABASE_URL=postgresql://eventos_b2b:eventos_b2b@postgres:5432/eventos_b2b
+DATABASE_ADMIN_URL=postgresql://postgres:123456@postgres:5432/postgres
+
+# Servidor externo — ajuste admin e credenciais da aplicação
+DATABASE_URL=postgresql://eventos_b2b:sua_senha@192.168.1.10:5432/eventos_b2b
+DATABASE_ADMIN_URL=postgresql://postgres:senha_admin@192.168.1.10:5432/postgres
+```
+
+### Passo a passo recomendado
+
+1. Copie o template: `cp .env.example .env`
+2. Ajuste `DATABASE_ADMIN_URL` (usuário admin do PostgreSQL do ambiente)
+3. Ajuste `DB_APP_USER`, `DB_APP_PASSWORD` e `DATABASE_URL` se quiser credenciais diferentes de `eventos_b2b`
+4. Suba o PostgreSQL: `docker-compose -f docker-compose.dev.yml up -d`
+5. Execute migration ou inicie a API — o bootstrap cria usuário e banco automaticamente:
+   ```bash
+   npm run build && npm run migrate
+   # ou
+   npm run dev
+   ```
+
+> **Importante:** `DATABASE_ADMIN_URL` precisa de um usuário com permissão para `CREATE ROLE` e `CREATE DATABASE` (geralmente `postgres`). A aplicação em runtime usa apenas `DATABASE_URL` com o usuário `eventos_b2b`.
+
+---
+
 ## Execução Rápida (Docker)
 
-Um único comando sobe toda a stack:
+Um único comando sobe toda a stack. O serviço `migrate` cria o usuário **`eventos_b2b`** e em seguida a API/worker conectam com ele (admin `postgres`/`123456` só no bootstrap — veja [Configuração do PostgreSQL](#configuração-do-postgresql)):
 
 ```bash
 docker-compose up --build
@@ -176,13 +242,14 @@ curl http://localhost:3000/api/v1/statistics
 # 1. Instalar dependências
 npm install
 
-# 2. Copiar variáveis de ambiente
+# 2. Copiar variáveis de ambiente e ajustar credenciais do PostgreSQL
 cp .env.example .env
+# Edite DATABASE_URL no .env (usuário, senha, host, porta) conforme seu ambiente
 
 # 3. Subir PostgreSQL e Redis (portas 5432/6379 expostas)
 docker-compose -f docker-compose.dev.yml up -d
 
-# 4. Executar migrations
+# 4. Executar migrations (cria o banco automaticamente se não existir)
 npm run build && npm run migrate
 
 # 5. Iniciar API (terminal 1)
@@ -349,7 +416,11 @@ Cobertura: validação, enriquecimento, schemas Zod, idempotência SET NX, rate 
 | Variável | Default | Descrição |
 |----------|---------|-----------|
 | `PORT` | 3000 | Porta da API |
-| `DATABASE_URL` | — | Connection string PostgreSQL |
+| `DATABASE_URL` | — | Conexão da aplicação (`eventos_b2b` / `eventos_b2b` por padrão) |
+| `DATABASE_ADMIN_URL` | — | Conexão admin para bootstrap (`postgres` por padrão) |
+| `DB_APP_USER` | `eventos_b2b` | Usuário criado automaticamente para a aplicação |
+| `DB_APP_PASSWORD` | `eventos_b2b` | Senha do usuário da aplicação |
+| `DB_NAME` | `eventos_b2b` | Nome do banco de dados |
 | `REDIS_URL` | — | Connection string Redis |
 | `RATE_LIMIT_MAX` | 100 | Máx. requisições por janela |
 | `RATE_LIMIT_WINDOW_MS` | 60000 | Janela do rate limit (ms) |
@@ -364,6 +435,33 @@ Cobertura: validação, enriquecimento, schemas Zod, idempotência SET NX, rate 
 | `LOAD_TEST_*` | — | Configuração do teste de carga |
 
 Consulte [.env.example](./.env.example) para a lista completa.
+
+### Problemas comuns — banco `eventos_b2b` não encontrado
+
+O projeto usa **`npm run migrate`** (script Node.js), não Flyway. Esse erro ocorre quando o PostgreSQL está acessível, mas o banco ainda não foi criado.
+
+**Soluções (em ordem):**
+
+1. **Subir o PostgreSQL do projeto antes da migration**
+   ```bash
+   docker-compose -f docker-compose.dev.yml up -d
+   # aguardar healthy, depois:
+   npm run build && npm run migrate
+   ```
+
+2. **A migration agora cria o banco automaticamente** — basta ter o PostgreSQL rodando e credenciais corretas no `.env`.
+
+3. **Conflito na porta 5432** — se outro PostgreSQL (ex.: de outro projeto) estiver na 5432, a migration conecta nele e não encontra `eventos_b2b`. Verifique:
+   ```bash
+   docker ps --filter "publish=5432"
+   ```
+   Pare o container conflitante ou altere a porta em `docker-compose.dev.yml`.
+
+4. **Volume PostgreSQL corrompido/desatualizado** — recrie do zero:
+   ```bash
+   docker-compose down -v
+   docker-compose up --build
+   ```
 
 ---
 

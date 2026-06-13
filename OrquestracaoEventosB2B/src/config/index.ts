@@ -14,7 +14,17 @@ export const appConfig = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '3000', 10),
   host: process.env.HOST ?? '0.0.0.0',
-  databaseUrl: requireEnv('DATABASE_URL', 'postgresql://postgres:123456@localhost:5432/eventos_b2b'),
+  databaseUrl: requireEnv(
+    'DATABASE_URL',
+    'postgresql://eventos_b2b:eventos_b2b@localhost:5432/eventos_b2b'
+  ),
+  databaseAdminUrl: requireEnv(
+    'DATABASE_ADMIN_URL',
+    'postgresql://postgres:123456@localhost:5432/postgres'
+  ),
+  databaseAppUser: process.env.DB_APP_USER ?? 'eventos_b2b',
+  databaseAppPassword: process.env.DB_APP_PASSWORD ?? 'eventos_b2b',
+  databaseName: process.env.DB_NAME ?? 'eventos_b2b',
   redisUrl: requireEnv('REDIS_URL', 'redis://localhost:6379'),
   rateLimit: {
     max: parseInt(process.env.RATE_LIMIT_MAX ?? '100', 10),
